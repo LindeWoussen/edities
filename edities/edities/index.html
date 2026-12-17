@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Home</title>
+<style>
+:root{--bg:#e4f4f9;--orange:#ff6f48;--pink:#c66c72;--yellow:#fec874;--dark:#612727}
+html,body{height:100%;margin:0;background:var(--bg);overflow:hidden}
+svg{display:block;width:100vw;height:100vh;overflow:visible}
+.ed{opacity:1;transition:opacity 3s ease-in-out}
+.ed.out{opacity:0}
+.ed-link{cursor:pointer}
+.blob{transform-box:fill-box;transform-origin:center;animation:grow 2s cubic-bezier(.2,.7,.3,1) forwards}
+.lbl{font-family:'NHaasGroteskDSPro-55Rg','Neue Haas Grotesk Display Pro','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:14px;opacity:0;animation:show 2s ease-out forwards}
+@keyframes grow{from{transform:scale(.02)}to{transform:scale(1)}}
+@keyframes show{0%,35%{opacity:0}100%{opacity:1}}
+</style>
+</head>
+<body>
+<svg id="s" viewBox="0 0 841.89 595.28" preserveAspectRatio="xMidYMid meet" aria-label="Home">
+  <defs>
+    <radialGradient id="g-yellow"><stop offset="0" stop-color="#fec874" stop-opacity=".95"/><stop offset=".35" stop-color="#fec874" stop-opacity=".55"/><stop offset=".7" stop-color="#fec874" stop-opacity=".15"/><stop offset="1" stop-color="#fec874" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g-pink"><stop offset="0" stop-color="#c66c72" stop-opacity=".95"/><stop offset=".35" stop-color="#c66c72" stop-opacity=".55"/><stop offset=".7" stop-color="#c66c72" stop-opacity=".15"/><stop offset="1" stop-color="#c66c72" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g-orange"><stop offset="0" stop-color="#ff6f48" stop-opacity=".95"/><stop offset=".35" stop-color="#ff6f48" stop-opacity=".55"/><stop offset=".7" stop-color="#ff6f48" stop-opacity=".15"/><stop offset="1" stop-color="#ff6f48" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g-dark"><stop offset="0" stop-color="#612727" stop-opacity=".95"/><stop offset=".35" stop-color="#612727" stop-opacity=".55"/><stop offset=".7" stop-color="#612727" stop-opacity=".15"/><stop offset="1" stop-color="#612727" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect x="-2000" y="-2000" width="5000" height="5000" fill="#e4f4f9"/>
+  <g id="blobs"></g>
+  <g fill="#ff6f48">
+    <path d="M27.93,29.32h64.5l29.4,100.8c5.4,18.3,10.5,41.7,10.5,41.7h.6s5.4-23.4,10.5-41.7l28.8-100.8h63.6l-69,214.5h-70.2L27.93,29.32Z"/>
+    <path d="M247.23,247.32h62.7v160.8h91.8v53.7h-154.5v-214.5Z"/>
+    <path d="M418.23,29.32h167.1v51h-104.4v29.1h87.3v47.1h-87.3v33.6h107.4v53.7h-170.1V29.32Z"/>
+    <path d="M609.33,350.32h62.7v70.2l64.8-70.2h72l-80.1,86.4,84.6,128.1h-72.9l-54.6-84.9-13.8,15.6v69.3h-62.7v-214.5Z"/>
+  </g>
+</svg>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg', R=390, TXT_W=92;
+  // [tekst-x, tekst-y, kleur, tekstkleur] — plekken zonder letter
+  var spots=[
+    [58.6,358.9,'yellow','#ff6f48'],
+    [617.8,217.1,'pink','#e4f4f9'],
+    [445,505,'yellow','#ff6f48'],
+    [300,150,'dark','#ff6f48'],
+    [80,520,'pink','#e4f4f9'],
+    [690,110,'yellow','#ff6f48'],
+    [335,335,'orange','#e4f4f9']
+  ];
+  var pages=['nieuwe editie 1.html','nieuwe editie 2.html','nieuwe editie 3.html','editie 4.html','nieuwe editie 5.html','nieuwe editie 6.html','nieuwe editie 7.html'];
+  var layer=document.getElementById('blobs'), s=document.getElementById('s'), i=0, live=[];
+  function add(){
+    if(i===spots.length){i=0;}
+    var p=spots[i];
+    var a=document.createElementNS(NS,'a');
+    a.setAttribute('href',pages[i]);
+    a.setAttribute('aria-label','Open editie '+(i+1));
+    a.setAttribute('class','ed-link');
+    var g=document.createElementNS(NS,'g'); g.setAttribute('class','ed');
+    var c=document.createElementNS(NS,'circle');
+    c.setAttribute('cx',p[0]+TXT_W/2); c.setAttribute('cy',p[1]-9); c.setAttribute('r',R);
+    c.setAttribute('fill','url(#g-'+p[2]+')'); c.setAttribute('class','blob');
+    g.appendChild(c);
+    var t=document.createElementNS(NS,'text');
+    t.setAttribute('x',p[0]+TXT_W/2); t.setAttribute('y',p[1]-4); t.setAttribute('text-anchor','middle'); t.setAttribute('fill',p[3]); t.setAttribute('class','lbl');
+    t.textContent='Editie '+(i+1);
+    g.appendChild(t); a.appendChild(g); layer.appendChild(a);
+    setTimeout(function(){g.classList.add('out');},3000);
+    setTimeout(function(){a.remove();},6200);
+    i++;
+  }
+  add(); setInterval(add,1500);
+})();
+</script>
+</body>
+</html>

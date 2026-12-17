@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tshirt</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #e1f4fa;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
+
+  /* de scrollruimte: 24 uur */
+  .scroll { height: 2923vh; }
+
+  /* de tijd rechtsboven */
+  #klok {
+    position: fixed;
+    top: clamp(10px, 2vw, 28px);
+    right: clamp(14px, 2.4vw, 36px);
+    margin: 0;
+    font-family: "Helvetica Neue", Helvetica, Arial, "Segoe UI", sans-serif;
+    font-weight: 300;
+    font-size: clamp(22px, 3.5vw, 55px);
+    line-height: 1;
+    letter-spacing: -0.01em;
+    color: #ff6f48;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+    pointer-events: none;
+  }
+
+  /* de tshirt blijft vast in het midden van het scherm */
+  #tshirt {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: min(70vw, calc(70vh * 595 / 465));
+    aspect-ratio: 595 / 465;
+    transform: translate(-50%, -50%);
+    display: block;
+  }
+  .home-link {
+    position: fixed;
+    top: 18px;
+    left: 18px;
+    z-index: 9999;
+    color: #ff6f48;
+    font: 700 16px Arial, Helvetica, sans-serif;
+    letter-spacing: .04em;
+    text-decoration: none;
+  }
+  .edition-nav {
+    position: fixed;
+    top: auto;
+    bottom: 14px;
+    left: 14px;
+    right: 14px;
+    z-index: 9998;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .edition-nav a {
+    color: #ff6f48;
+    font: 600 24px/1 Arial, Helvetica, sans-serif;
+    text-decoration: none;
+    pointer-events: auto;
+  }
+</style>
+</head>
+<body>
+<a class="home-link" href="Home.html" aria-label="Terug naar home" title="Terug naar home">VLEK</a>
+<nav class="edition-nav" aria-label="Navigatie tussen edities"><a href="editie 4.html" aria-label="Vorige editie" title="Vorige editie">&lt;</a><a href="nieuwe editie 6.html" aria-label="Volgende editie" title="Volgende editie">&gt;</a></nav>
+
+<div class="scroll"></div>
+<div id="klok" aria-label="tijd">00:00</div>
+<canvas id="tshirt"></canvas>
+
+<script>
+(() => {
+  const LW = 595, LH = 465;   // logische tekenruimte
+  // de shirtvorm uit je SVG (zelfde lijnen, alleen verschoven naar het midden van de tekenruimte)
+  const SHIRT = new Path2D("M175,425l287.68,20.23-14.08-286.8,36.95,80.06,87.09-51.03-107.33-154.84-86.22-11.44s-68.62,92.37-161.87,7.92l-89.73,19.35-106.45,142.52,80.94,66.86,70.38-107.33,2.64,274.48Z");
+  const PI2 = 6.2832;
+
+  /* ------------------------------------------------------------------
+     De waterverf-vlekken uit 'nieuwe editie 3': wash (laag over laag
+     doorzichtige verf), spetters en druipers (zonder ringen). Alles is vector,
+     dus nergens pixels. Het groen is vervangen door kleuren uit je palet.
+  ------------------------------------------------------------------ */
+  const C = { nv: '#1a2a55', ro: '#b9585e', ge: '#e9ab3c', br: '#5c2a1f', or: '#ee5a2a', pa: '#cfe3e8' };
+  const TYPES = [
+    { cols: [C.or, C.ro, C.ge, C.br], kind: 'splat', w: 1.2 },
+    { cols: [C.ro],                   kind: 'splat', w: 1.0 },
+    { cols: [C.ro, C.or, C.br, C.ge], kind: 'splat', w: 1.2 },
+    { cols: [C.pa, C.pa, C.pa, C.nv], kind: 'splat', w: 0.9 },   // was groen -> nu blauwwit met donkerblauw
+    { cols: [C.ro, C.nv],             kind: 'splat', w: 1.0 },
+    { cols: [C.ge, C.ro, C.or, C.br], kind: 'splat', w: 1.3 },
+    { cols: [C.br],                   kind: 'smear', w: 0.8 },
+  ];
+
+  /* ---------- vaste toevalsgenerator: elke keer dezelfde vlekken ---------- */
+  function mulberry(seed) {
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  const rnd = mulberry(20261211);
+  const hexRgb = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
+
+  /* ---------- vormen (zoals in de editie-3 pagina) ---------- */
+  function shape(cx, cy, r, irr, n, sx, a0) {
+    const h = [0, 1, 2, 3].map(() => [rnd() * 6.28, (rnd() - 0.5) * irr]), P = [];
+    for (let k = 0; k < n; k++) {
+      const a = k / n * PI2;
+      const m = 1 + h[0][1] * Math.sin(2 * a + h[0][0]) + h[1][1] * Math.sin(3 * a + h[1][0])
+                  + h[2][1] * 0.6 * Math.sin(5 * a + h[2][0]) + h[3][1] * 0.35 * Math.sin(9 * a + h[3][0])
+                  + (rnd() - 0.5) * irr * 0.18;
+      const ex = Math.cos(a) * r * m * sx, ey = Math.sin(a) * r * m;
+      P.push([cx + ex * Math.cos(a0) - ey * Math.sin(a0), cy + ex * Math.sin(a0) + ey * Math.cos(a0)]);
+    }
+    return P;
+  }
+  function trace(c, P) {
+    const n = P.length, mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    const s0 = mid(P[n - 1], P[0]);
+    c.beginPath(); c.moveTo(s0[0], s0[1]);
+    for (let k = 0; k < n; k++) { const q = mid(P[k], P[(k + 1) % n]); c.quadraticCurveTo(P[k][0], P[k][1], q[0], q[1]); }
+    c.closePath();
+  }
+
+  /* ---------- onderdelen van een vlek ---------- */
+  function washData(x, y, r, col, sx, a0) {
+    const P = shape(x, y, r, 0.5, 48, sx, a0), sub = [];
+    for (let i = 0; i < 5; i++) {
+      const a = rnd() * 6.28, d = rnd() * r * 0.5;
+      const q = shape(x + Math.cos(a) * d, y + Math.sin(a) * d, r * (0.25 + rnd() * 0.35), 0.6, 28, sx, a0);
+      sub.push({ q, light: rnd() < 0.45, mx: (q[0][0] + q[24][0]) / 2, my: (q[0][1] + q[24][1]) / 2 });
+    }
+    return { x, y, r, col, P, sub };
+  }
+  function drawWash(c, w, al) {
+    c.fillStyle = w.col; c.globalAlpha = 0.05 * al;
+    for (let j = 0; j < 22; j++) {                       // laag over laag: dikke verf in het midden, zachte rand
+      const k = 1 - j * 0.0235;
+      c.save(); c.translate(w.x, w.y); c.scale(k, k); c.translate(-w.x, -w.y);
+      trace(c, w.P); c.fill(); c.restore();
+    }
+    for (const s of w.sub) {
+      for (let j = 0; j < 3; j++) {
+        const k = 1 - j * 0.15;
+        c.save(); c.translate(s.mx, s.my); c.scale(k, k); c.translate(-s.mx, -s.my);
+        if (s.light) { c.fillStyle = '#fff'; c.globalAlpha = 0.05 * al; } else { c.fillStyle = w.col; c.globalAlpha = 0.07 * al; }
+        trace(c, s.q); c.fill(); c.restore();
+      }
+    }
+  }
+  function ringData(x, y, r, col) {
+    return { x, y, r, col, P: shape(x, y, r, 0.06, 56, 1, 0), Q: shape(x + r * 0.06, y - r * 0.04, r * 0.97, 0.07, 56, 1, 0), w: Math.max(1.4, r * 0.07) };
+  }
+  function drawRing(c, g, al) {
+    c.fillStyle = g.col;
+    for (let j = 0; j < 4; j++) {
+      const k = 1 - j * 0.05;
+      c.save(); c.translate(g.x, g.y); c.scale(k, k); c.translate(-g.x, -g.y);
+      c.globalAlpha = 0.03 * al; trace(c, g.P); c.fill(); c.restore();
+    }
+    c.lineJoin = 'round'; c.strokeStyle = g.col;
+    for (const [lw, a] of [[g.w * 3.2, 0.1], [g.w * 2, 0.16], [g.w * 1.1, 0.22]]) {
+      trace(c, g.P); c.lineWidth = lw; c.globalAlpha = a * al; c.stroke();
+    }
+    trace(c, g.Q); c.lineWidth = g.w * 1.4; c.globalAlpha = 0.14 * al; c.stroke();
+  }
+  function drawSpeck(c, s, al, sterk) {
+    const rgb = s.rgb, r = s.r * 1.3;
+    const gr = c.createRadialGradient(s.x, s.y, 0, s.x, s.y, r);
+    gr.addColorStop(0, `rgba(${rgb},${sterk ? 0.7 : 0.75})`);
+    gr.addColorStop(sterk ? 1 : 0.6, `rgba(${rgb},${sterk ? 0 : 0.55})`);
+    if (!sterk) gr.addColorStop(1, `rgba(${rgb},0)`);
+    c.globalAlpha = al; c.beginPath(); c.arc(s.x, s.y, r, 0, PI2); c.fillStyle = gr; c.fill();
+  }
+  function drawDrip(c, d, al) {
+    c.beginPath(); c.moveTo(d.x, d.y);
+    c.quadraticCurveTo(d.x + d.dx * d.len * 0.5 + d.bx, d.y + d.dy * d.len * 0.5 - d.bx, d.x + d.dx * d.len, d.y + d.dy * d.len);
+    c.lineCap = 'round'; c.lineWidth = d.w; c.strokeStyle = d.col; c.globalAlpha = 0.35 * al; c.stroke();
+    drawSpeck(c, { x: d.x + d.dx * d.len, y: d.y + d.dy * d.len, r: d.w * 1.5, rgb: d.rgb }, al, true);
+  }
+
+  /* ---------- één vlek samenstellen (zoals de vlekken in editie 3) ---------- */
+  function maakVlek(x, y, R, type, op) {
+    const cols = type.cols, washes = [], rings = [], specks = [], drips = [];
+    if (type.kind === 'ring') {
+      rings.push(ringData(x, y, R * 0.9, cols[0]), ringData(x + R * 0.25, y + R * 0.2, R * 0.84, cols[0]));
+    } else if (type.kind === 'smear') {
+      washes.push(washData(x, y, R * 0.8, cols[0], 1.8, rnd() * Math.PI));
+    } else {
+      washes.push(washData(x, y, R, cols[0], 1, 0));
+      if (cols[1]) washes.push(washData(x - R * 0.25, y + R * 0.2, R * 0.45, cols[1], 1, 0));
+    }
+    const ns = 5 + Math.floor(rnd() * 6);
+    for (let k = 0; k < ns; k++) {
+      const a = rnd() * 6.28, d = R * (0.6 + rnd() * 1.1), col = cols[Math.floor(rnd() * cols.length)];
+      specks.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, r: 0.8 + rnd() * rnd() * 4.5, rgb: hexRgb(col) });
+    }
+    if (rnd() < 0.35) {
+      const a = rnd() * 6.28, dx = Math.cos(a), dy = Math.sin(a), col = cols[Math.floor(rnd() * cols.length)];
+      const len = R * (0.6 + rnd() * 1.2), w = Math.max(1, R * 0.06);
+      drips.push({ x: x + dx * R * 0.8, y: y + dy * R * 0.8, dx, dy, len, w, bx: (rnd() - 0.5) * len * 0.15, col, rgb: hexRgb(col) });
+    }
+    return { x, y, R, op, washes, rings, specks, drips, foot: washes.length ? washes[0].P : rings[0].P };
+  }
+
+  // u = 0..1 (hoe ver de vlek is uitgegroeid)
+  function tekenVlek(c, s, u) {
+    if (u <= 0) return;
+    const e = 1 - Math.pow(1 - u, 3), sc = 0.55 + 0.45 * e;
+    const al = s.op * Math.min(1, u * 1.5);
+    c.save();
+    c.translate(s.x, s.y); c.scale(sc, sc); c.translate(-s.x, -s.y);
+    c.globalCompositeOperation = 'source-over';
+    for (const w of s.washes) drawWash(c, w, al);
+    for (const g of s.rings) drawRing(c, g, al);
+    const al2 = al * Math.min(1, u * 2);
+    for (const k of s.specks) drawSpeck(c, k, al2, false);
+    for (const d of s.drips) drawDrip(c, d, al2);
+    c.restore();
+    c.globalAlpha = 1;
+  }
+
+  /* ---------- vlekken verdelen zodat het shirt aan het einde helemaal bedekt is ---------- */
+  let VLEKKEN = [], N = 0;
+  const DUR = 0.085;                                  // hoe lang een vlek erover doet om uit te groeien
+  (function verdeel() {
+    const GW = 149, GH = 117;
+    const gc = document.createElement('canvas'); gc.width = GW; gc.height = GH;
+    const gx = gc.getContext('2d', { willReadFrequently: true });
+    gx.setTransform(GW / LW, 0, 0, GH / LH, 0, 0);
+    gx.fillStyle = '#000'; gx.fill(SHIRT);
+    const bin = gx.getImageData(0, 0, GW, GH).data;
+    const isBinnen = new Uint8Array(GW * GH), bedekt = new Uint8Array(GW * GH);
+    let totaal = 0;
+    for (let i = 0; i < GW * GH; i++) if (isBinnen[i] = bin[i * 4 + 3] > 200 ? 1 : 0) totaal++;
+
+    let bedektN = 0;
+    for (let n = 0; n < 260 && bedektN / totaal < 0.992; n++) {
+      const vrij = [];
+      for (let k = 0; k < GW * GH; k++) if (isBinnen[k] && !bedekt[k]) vrij.push(k);
+      if (!vrij.length) break;
+      const f = bedektN / totaal;
+      const k = vrij[Math.floor(rnd() * vrij.length)];
+      const x = (k % GW + 0.5) * LW / GW, y = (Math.floor(k / GW) + 0.5) * LH / GH;
+      // grootte: kleine, middelgrote en grote vlekken door elkaar
+      const r1 = rnd();
+      const m = r1 < 0.28 ? 0.4 + rnd() * 0.3 : r1 < 0.72 ? 0.8 + rnd() * 0.4 : 1.35 + rnd() * 0.5;
+      const R = Math.min(70, Math.max(12, (46 - 22 * Math.pow(f, 0.8)) * m));
+      // sommige vlekken zijn lichter (dunne verf), vooral de grote
+      const op = rnd() < (m > 1.3 ? 0.5 : 0.3) ? 0.32 + rnd() * 0.3 : 0.8 + rnd() * 0.2;
+      // soort vlek (gewogen)
+      let tw = rnd() * TYPES.reduce((a, t) => a + t.w, 0), type = TYPES[0];
+      for (const t of TYPES) { tw -= t.w; if (tw <= 0) { type = t; break; } }
+      const s = maakVlek(x, y, R, type, op);
+      s.t0 = f * (1 - DUR);                           // de vlek verschijnt als de bedekking van het shirt zo ver is
+      VLEKKEN.push(s);
+      // bedekking bijhouden
+      gx.setTransform(1, 0, 0, 1, 0, 0); gx.clearRect(0, 0, GW, GH);
+      gx.setTransform(GW / LW, 0, 0, GH / LH, 0, 0);
+      gx.translate(x, y); gx.scale(0.8, 0.8); gx.translate(-x, -y);
+      trace(gx, s.foot); gx.fillStyle = '#000'; gx.fill();
+      const d = gx.getImageData(0, 0, GW, GH).data;
+      bedektN = 0;
+      for (let q = 0; q < GW * GH; q++) {
+        if (d[q * 4 + 3] > 110) bedekt[q] = 1;
+        if (isBinnen[q] && bedekt[q]) bedektN++;
+      }
+    }
+    N = VLEKKEN.length;
+  })();
+
+  /* ---------- tekenvlakken ---------- */
+  const canvas = document.getElementById('tshirt');
+  const ctx = canvas.getContext('2d');
+  const comp = document.createElement('canvas'), cctx = comp.getContext('2d');
+  const baked = document.createElement('canvas'), bctx = baked.getContext('2d');
+  const anim = document.createElement('canvas'), actx = anim.getContext('2d');
+  let CW = 0, CH = 0, SC = 1, bakedN = 0, washGrad = null, STRIP = 3, reepjes = 0, off = new Float32Array(1), forceer = true;
+
+  function maatInstellen() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const w = Math.min(Math.round(canvas.clientWidth * dpr), 2600);
+    if (!w) return;
+    CW = w; CH = Math.round(w * LH / LW); SC = CW / LW;
+    canvas.width = comp.width = baked.width = anim.width = CW;
+    canvas.height = comp.height = baked.height = anim.height = CH;
+    STRIP = Math.max(2, Math.round(3 * CH / 924));
+    reepjes = Math.ceil(CH / STRIP); off = new Float32Array(reepjes);
+    bakedN = 0; forceer = true;
+  }
+
+  // laag onder de vlekken die de allerlaatste kleine gaten opvult
+  function washMaken(c) {
+    const g = c.createLinearGradient(80, 40, 520, 430);
+    g.addColorStop(0, C.ge); g.addColorStop(0.35, C.or); g.addColorStop(0.7, C.ro); g.addColorStop(1, C.br);
+    return g;
+  }
+
+  /* ---------- tijd en scrollvoortgang ---------- */
+  const MIN_DAG = 24 * 60 - 1;                 // 23:59
+  const START = 7 * 60 / MIN_DAG;              // vanaf 07:00 komen de vlekken
+  const klok = document.getElementById('klok');
+  let laatsteTijd = '';
+  function toonTijd(p) {
+    const m = Math.min(MIN_DAG, Math.round(p * MIN_DAG));
+    const t = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    if (t !== laatsteTijd) { klok.textContent = t; laatsteTijd = t; }
+  }
+  let pDoel = 0, pHuidig = 0;
+  function berekenDoel() {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    pDoel = max > 0 ? Math.min(Math.max(window.scrollY / max, 0), 1) : 0;
+  }
+  const zacht = t => t * t * (3 - 2 * t);
+
+  /* ---------- wind: lichte beweging van de stof tijdens het scrollen ---------- */
+  const AMP = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 9;
+  let wind = 0, snelheid = 0, fase = 0, lastY = window.scrollY, lastT = performance.now();
+  function berekenOffsets() {
+    const A = AMP * wind * CW / 1182;
+    for (let i = 0; i < reepjes; i++) {
+      const yn = (i * STRIP + STRIP / 2) / CH;
+      const t = Math.min(Math.max((yn - 0.1) / 0.9, 0), 1);
+      const w = t * t * (3 - 2 * t);
+      off[i] = A * w * (0.65 * Math.sin(yn * 9 - fase) + 0.35 * Math.sin(yn * 17 - fase * 1.4 + 1.3) + 0.3 * Math.sin(fase * 0.7));
+    }
+  }
+
+  /* ---------- samenstellen ---------- */
+  function samenstellen(q) {
+    const u = i => Math.min(1, Math.max(0, (q - VLEKKEN[i].t0) / DUR));
+
+    let klaar = 0;
+    while (klaar < N && u(klaar) >= 1) klaar++;
+    if (klaar < bakedN) { bctx.setTransform(1, 0, 0, 1, 0, 0); bctx.clearRect(0, 0, CW, CH); bakedN = 0; }
+    if (klaar > bakedN) {
+      bctx.save(); bctx.setTransform(SC, 0, 0, SC, 0, 0); bctx.clip(SHIRT);
+      for (let i = bakedN; i < klaar; i++) tekenVlek(bctx, VLEKKEN[i], 1);
+      bctx.restore(); bakedN = klaar;
+    }
+
+    // vlekken die nog aan het uitlopen zijn, apart getekend
+    actx.setTransform(1, 0, 0, 1, 0, 0); actx.clearRect(0, 0, CW, CH);
+    actx.save(); actx.setTransform(SC, 0, 0, SC, 0, 0);
+    for (let i = klaar; i < N; i++) { const ui = u(i); if (ui <= 0) break; tekenVlek(actx, VLEKKEN[i], ui); }
+    actx.restore();
+
+    cctx.setTransform(1, 0, 0, 1, 0, 0);
+    cctx.clearRect(0, 0, CW, CH);
+    cctx.save();
+    cctx.setTransform(SC, 0, 0, SC, 0, 0);
+    cctx.clip(SHIRT);
+    cctx.fillStyle = '#fff'; cctx.fillRect(0, 0, LW, LH);
+    const wa = zacht(Math.min(1, Math.max(0, (q - 0.8) / 0.2)));
+    if (wa > 0) {
+      if (!washGrad) washGrad = washMaken(cctx);
+      cctx.globalAlpha = wa; cctx.fillStyle = washGrad; cctx.fillRect(0, 0, LW, LH); cctx.globalAlpha = 1;
+    }
+    cctx.setTransform(1, 0, 0, 1, 0, 0);
+    cctx.drawImage(baked, 0, 0);
+    cctx.drawImage(anim, 0, 0);
+    cctx.restore();
+  }
+
+  function naarScherm(golven) {
+    ctx.clearRect(0, 0, CW, CH);
+    if (!golven) { ctx.drawImage(comp, 0, 0); return; }
+    for (let i = 0; i < reepjes; i++) {
+      const y = i * STRIP, sh = Math.min(STRIP, CH - y);
+      ctx.drawImage(comp, 0, y, CW, sh, off[i], y, CW, sh);
+    }
+  }
+
+  let laatsteQ = -1, laatsteWind = -1;
+  function frame(nu) {
+    const dt = Math.min(Math.max((nu - lastT) / 1000, 0.001), 0.05); lastT = nu;
+    const y = window.scrollY, v = Math.abs(y - lastY) / dt; lastY = y;
+    snelheid += (v - snelheid) * (1 - Math.exp(-10 * dt));
+    const wens = Math.min(1, snelheid / 2200);
+    wind += (wens - wind) * (1 - Math.exp(-(wens > wind ? 6 : 1.6) * dt));
+    if (AMP === 0 || wind < 0.004) wind = 0;
+    fase += dt * (4.5 + 3 * wind);
+
+    pHuidig += (pDoel - pHuidig) * 0.08;
+    if (Math.abs(pDoel - pHuidig) < 0.00002) pHuidig = pDoel;
+    toonTijd(pHuidig);
+    const q = Math.min(Math.max((pHuidig - START) / (1 - START), 0), 1);
+
+    if (q !== laatsteQ || wind > 0 || laatsteWind > 0 || forceer) {
+      if (q !== laatsteQ || forceer) samenstellen(q);
+      const golven = wind > 0;
+      if (golven) berekenOffsets();
+      naarScherm(golven);
+      laatsteQ = q; laatsteWind = wind; forceer = false;
+    }
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener('scroll', berekenDoel, { passive: true });
+  window.addEventListener('resize', () => { maatInstellen(); berekenDoel(); });
+  maatInstellen(); berekenDoel(); pHuidig = pDoel;
+  lastT = performance.now(); lastY = window.scrollY;
+  requestAnimationFrame(frame);
+})();
+</script>
+
+</body>
+</html>

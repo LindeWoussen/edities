@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ik loop niet graag rond met vlekken</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #b16c71; overflow: hidden; }
+  body.ready { transition: background-color .8s ease; }
+  body.ready #scene > rect.cls-7 { transition: fill .8s ease; }
+  svg { display: block; width: 100vw; height: 100vh; }
+  .garment { cursor: pointer; }
+  .garment.busy { pointer-events: none; }
+  .stains { transition: opacity 1.4s ease; }
+  .cls-5 { font-family: NHaasGroteskDSPro-55Rg, 'Neue Haas Grotesk Display Pro', 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 17px; }
+</style>
+</head>
+<body>
+<svg id="scene" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 841.89 595.28" preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <style>
+      .cls-1 { letter-spacing: -.03em; }
+      .cls-2 { fill: #562b2b; }
+      .cls-3 { fill: #fff; }
+      .cls-4, .cls-5 { fill: #111f42; }
+      .cls-6 { letter-spacing: -.02em; }
+      .cls-7 { fill: #b16c71; }
+      .cls-8 { fill: #ffdba6; }
+      .cls-9 { letter-spacing: 0em; }
+      .cls-10 { fill: #ff6f48; }
+      .cls-11 { fill: #e4f4f9; }
+    </style>
+    <g id="gradients"></g>
+  </defs>
+  <rect class="cls-7" x="0" y="0" width="841.89" height="595.28"/>
+  <polygon class="cls-2" points="375.49 233.8 390.82 110.03 444.41 81.77 497.11 123.48 506.36 235.54 375.49 233.8"/>
+  <path class="cls-8" d="M509.62,548.4l8.31-32.49-7.12,6.81,9.49-52.4-14.83-57.65-4.75-110.57-12.45,84.9,12.45,73.88,4.12,133.89h-43.87l-25.95-104.94-12-1.18-4.86,106.12h-40.35l-21.81-131.27,30.84-90.13-7.12-74.94,3.56,74.42-32.62,87.38-4.75,12.72,4.75,52.4-11.27-13.1,5.33,38.78-18.98-25.68,2.97-51.35,23.12-102.72,2.96-127.34,69.39-27.78,2.37-24.63-21.35-24.1v-45.59c41.51-43.5,68.79,0,68.79,0v46.12l-17.2,20.43,5.33,26.73,66.42,27.77,6.53,229.01,1.18,45.59-26.68,30.92Z"/>
+  <line class="cls-11" x1="462.99" y1="461.17" x2="446.76" y2="459.59"/>
+  <path id="lipUp" class="cls-10" d="M432.34,174.41s8.21-17.95,16.43,0h-16.43Z"/>
+  <path id="lipLow" class="cls-10" d="M432.65,176.03h16.43s-7.9,10.46-16.43,0Z"/>
+  <path class="cls-4" d="M449.08,144.33s11,12.78,33.87,8.75"/>
+  <path class="cls-4" d="M430.7,144.33s-17.72,12.22-48.66,4.77"/>
+  <!-- jouw kledingstukken (vormen ongewijzigd, ingevuld vanuit het script) -->
+  <g id="clothes"></g>
+  <path class="cls-2" d="M440.55,102.52s8.56,26.68,33.49,35.12,16.02-2.72,16.02-2.72l-40.99-41.2-51.89,23.54-4.32,17.66s29.13-8.47,47.68-32.39Z"/>
+</svg>
+
+<script>
+(() => {
+  const NS = 'http://www.w3.org/2000/svg';
+  const C = { navy: '#111f42', rose: '#b16c71', yellow: '#f0c77a', brown: '#562b2b', orange: '#ff6f48', light: '#e4f4f9' };
+  // meer bruin, blauw en geel; minder roze/oranje. Lichtblauw valt weg op wit, dus enkel als tweede kleur.
+  const W1 = { brown: 3, navy: 3, yellow: 3, orange: 1, rose: 1 };
+  const W2 = { brown: 3, navy: 3, yellow: 3, orange: 1, rose: 1, light: 1.5 };
+
+  const STAIN_EVERY = 15 * 1000;       // één nieuwe vlek om de 15 seconden
+  const GROW_MS = 1000;                 // vlek groeit in max. 1 seconde
+
+  // Kledingstukken: de paden komen letterlijk uit nieuw_8-16.svg.
+  // body = verschuiving van het stuk vanaf de plek in je ontwerp naar het lijf.
+  const G = {
+    longsleeve: { kind: 'top', body: [0, 0],
+      d: 'M290.07,461.94l62.55,27.36,21.51-108.93-1.35-72.51-23.04,150.48,154.48,6.48-4.88-156.96,8.8,189.36,67.68,7.2-46.18-263.16-16.09-6.73s-74.19,44.36-145.28-2l-24.61,9.85-53.6,219.55Z' },
+    tank: { kind: 'top', body: [260.0, 46.6],
+      d: 'M108.02,366.32l123.16,15.69,8.38-120.24s-6.4-48.67,9.96-71.69l-22.49-9.4s-41.3,68.38-105.62,3.62l-16.3,6.52s15.34,51.84,7.41,69.84l-4.51,105.65Z' },
+    tshirt: { kind: 'top', body: [-254.8, 48.11],
+      d: 'M610.36,398.25l148.67,9.1-4.41-150.82,1.8,61.5,45.41-11.69-17.38-113.19-61.58-25.63s-16.17,31.88-74.09,6.61l-50.32,20.14-31.1,106.51,52.08,10.85,5.98-56.93-15.07,143.54Z' },
+    skirt: { kind: 'bottom', body: [0, 0],
+      d: 'M365.85,438.73s68.28,36.67,133.17,5.94l17.41,100.38-181.44-16.76,30.87-89.56Z' },
+    pants: { kind: 'bottom', body: [267.4, 8.5],
+      d: 'M100.96,401.98L231.53,410.15L238.31,450.4L249.52,593.71L189.24,593.71L168,481.39L155.16,480.13L159.52,596.87L80.32,593.7L83.43,453.21Z' },
+    shorts: { kind: 'bottom', body: [-262.68, -23.75],
+      d: 'M631.04,434.23s74.98,30.87,130.13,5.6l7.22,42.82,1.98,64.41-62.7,5.36-6.96-34.18-15.47-5.86-2.12,46.25-58.09-3.82-11.52-69.34,17.53-51.23Z' }
+  };
+  // De 4 plekken naast haar = waar de losse stukken in je ontwerp staan
+  const SLOT_OF = { tank: 'topL', tshirt: 'topR', pants: 'botL', shorts: 'botR' };
+
+  const clothes = document.getElementById('clothes');
+  const defs = document.getElementById('gradients');
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const el = (tag, attrs, parent) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+  function seeded(seed) {
+    return () => {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function weighted(w, r, not) {
+    const ks = Object.keys(w).filter(k => k !== not);
+    let tot = ks.reduce((s, k) => s + w[k], 0), x = r() * tot;
+    for (const k of ks) { x -= w[k]; if (x <= 0) return k; }
+    return ks[0];
+  }
+  function blobPath(r, R) {
+    const n = 10 + Math.floor(R() * 7), off = R() * 6.283, pts = [];
+    for (let i = 0; i < n; i++) {
+      const a = off + i / n * 6.283 + (R() - .5) * .3, rr = r * (R() < 0.2 ? 1.2 + R() * 0.5 : 0.55 + R() * 0.6);
+      pts.push([Math.cos(a) * rr, Math.sin(a) * rr * (0.8 + R() * 0.2)]);
+    }
+    let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+    for (let i = 0; i < n; i++) {
+      const p0 = pts[(i + n - 1) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+      d += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)},${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)},${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+    }
+    return d + 'Z';
+  }
+
+  // vlek-filters: gerafelde, vloeiende randen (ruis vervormt de vorm) + lichte vervaging
+  for (let i = 0; i < 6; i++) {
+    const f = el('filter', { id: 'vstain' + i, x: '-50%', y: '-50%', width: '200%', height: '200%' }, defs);
+    el('feTurbulence', { type: 'fractalNoise', baseFrequency: (0.06 + i * 0.012).toFixed(3), numOctaves: '3', seed: String(i * 13 + 3), result: 'n' }, f);
+    el('feDisplacementMap', { in: 'SourceGraphic', in2: 'n', scale: String(9 + i * 2), xChannelSelector: 'R', yChannelSelector: 'G', result: 'd' }, f);
+    el('feGaussianBlur', { in: 'd', stdDeviation: (0.8 + (i % 3) * 0.5).toFixed(1) }, f);
+  }
+
+  // ---- opbouwen ----
+  const S = {};
+  let gid = 0;
+  for (const id of ['skirt', 'pants', 'shorts', 'longsleeve', 'tank', 'tshirt']) {
+    const g = el('g', { class: 'garment' }, clothes);
+    const cp = el('clipPath', { id: 'clip-' + id }, defs);
+    el('path', { d: G[id].d }, cp);
+    const base = el('path', { d: G[id].d, class: 'cls-3' }, g);
+    const stains = el('g', { class: 'stains', 'clip-path': `url(#clip-${id})` }, g);
+    const bb = base.getBBox();
+    S[id] = { id, ...G[id], g, base, stains, bb, cx: bb.x + bb.width / 2, cy: bb.y + bb.height / 2, count: 0 };
+    g.addEventListener('click', () => clicked(id));
+  }
+  // plek-middelpunten
+  const SLOT = {};
+  // de 4 plekken naast haar staan exact zoals in je ontwerp
+  for (const id in SLOT_OF) SLOT[SLOT_OF[id]] = { x: S[id].cx, y: S[id].cy };
+  const poseBody = s => ({ x: s.body[0], y: s.body[1] });
+  const poseSlot = (s, slot) => ({ x: SLOT[slot].x - s.cx, y: SLOT[slot].y - s.cy });
+  function place(s, p) { s.pos = p; s.g.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)})`); }
+
+  // ---- vlekken ----
+  const growing = [];
+  function addStain(s, R, instant) {
+    const bb = s.bb;
+    const big = R() < 0.3, r = big ? 16 + R() * 12 : 8 + R() * 9;
+    let x, y, ok = false;
+    for (let i = 0; i < 80 && !ok; i++) {
+      x = bb.x + 6 + R() * (bb.width - 12);
+      y = bb.y + 6 + R() * (bb.height - 12);
+      // geen vlekken tussen haar benen: zone rond het kruis (in lijf-coördinaten) overslaan
+      const bx = x + s.body[0], by = y + s.body[1];
+      const crotch = Math.abs(bx - 429) < 30 + r * 0.8 && by > 452 - r * 0.8;
+      ok = !crotch && s.base.isPointInFill(new DOMPoint(x, y));
+    }
+    if (!ok) return;
+    const outer = el('g', { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${Math.floor(R() * 360)})` }, s.stains);
+    const inner = el('g', { transform: instant ? 'scale(1)' : 'scale(0)', filter: `url(#vstain${Math.floor(R() * 6)})` }, outer);
+
+    // een vlek = één hoofdvorm + soms uitlopers in andere kleuren uit het palet
+    const k1 = weighted(W1, R);
+    const multi = R() < 0.55;
+    const parts = [{ k: k1, cx: 0, cy: 0, r }];
+    const extra = multi ? 1 + Math.floor(R() * 3) : Math.floor(R() * 2);
+    for (let i = 0; i < extra; i++) {
+      const a = R() * 6.283, d = r * (0.25 + R() * 0.55);
+      parts.push({ k: multi ? weighted(W1, R, parts[parts.length - 1].k) : k1, cx: Math.cos(a) * d, cy: Math.sin(a) * d, r: r * (0.35 + R() * 0.45) });
+    }
+    for (const p of parts) {
+      const c1 = C[p.k], c2 = C[weighted(W2, R, p.k)];
+      const id = 'vg' + (gid++);
+      const gr = el('radialGradient', { id, fx: (0.3 + R() * 0.4).toFixed(2), fy: (0.3 + R() * 0.4).toFixed(2), r: '0.62' }, defs);
+      el('stop', { offset: '0', 'stop-color': c1, 'stop-opacity': (0.8 + R() * 0.15).toFixed(2) }, gr);
+      el('stop', { offset: (0.35 + R() * 0.25).toFixed(2), 'stop-color': c1, 'stop-opacity': '0.7' }, gr);
+      el('stop', { offset: '0.85', 'stop-color': c2, 'stop-opacity': '0.5' }, gr);
+      el('stop', { offset: '1', 'stop-color': c2, 'stop-opacity': '0.15' }, gr);
+      el('path', { d: blobPath(p.r, R), transform: `translate(${p.cx.toFixed(1)} ${p.cy.toFixed(1)})`, fill: `url(#${id})`, 'data-g': id }, inner);
+    }
+    // spatten: kleine druppels, sommige uitgerekt in de richting weg van de vlek
+    const drops = 2 + Math.floor(R() * (big ? 7 : 4));
+    for (let i = 0; i < drops; i++) {
+      const a = R() * 6.283, dist = r * (1.1 + R() * 0.9), dr = r * (0.06 + R() * 0.12);
+      const stretch = R() < 0.5 ? 1.6 + R() * 1.6 : 1;
+      el('ellipse', { cx: 0, cy: 0, rx: (dr * stretch).toFixed(1), ry: dr.toFixed(1),
+        transform: `rotate(${(a * 57.3).toFixed(0)}) translate(${dist.toFixed(1)} 0)`,
+        fill: C[parts[Math.floor(R() * parts.length)].k], 'fill-opacity': (0.55 + R() * 0.3).toFixed(2) }, inner);
+    }
+    s.count++;
+    if (!instant) growing.push({ inner, t0: performance.now() });
+  }
+  function clean(s) {
+    s.count = 0;
+    s.stains.style.opacity = '0';
+    setTimeout(() => {
+      s.stains.querySelectorAll('[data-g]').forEach(p => document.getElementById(p.dataset.g)?.remove());
+      s.stains.replaceChildren();
+      s.stains.style.opacity = '1';
+    }, 1500);
+  }
+
+
+  // ---- wat ze draagt + wat waar staat ----
+  const worn = {};
+  const slotHas = {};   // slot -> id
+  // achtergrond wisselt bij elke wissel van kledingstuk: roze <-> lichtblauw
+  const BG = ['#b16c71', '#eaf2f5'];
+  const bgRect = document.querySelector('#scene > rect.cls-7');
+  let bgIdx = 0;
+  function setBg(i) { bgIdx = i; bgRect.style.fill = BG[i]; document.body.style.background = BG[i]; }
+  const otherBg = () => (bgIdx + 1) % 2;
+  const MAX_STAINS = 3; // bij 3 vlekken trekt ze iets anders aan
+  const EPOCH = Math.floor(Date.UTC(2026, 11, 1) / STAIN_EVERY);
+  // elke 5-minuten-tik heeft zijn eigen vaste toeval: iedereen ziet op hetzelfde moment hetzelfde
+  const tickR = t => seeded(t * 7919 + 1);   // welk stuk + welk ander stuk ze kiest
+  const stainR = t => seeded(t * 31 + 7);    // vorm, kleur en plek van de vlek
+  const sparesOf = kind => Object.keys(slotHas).filter(k => S[slotHas[k]].kind === kind);
+
+  // ---- wisselen ----
+  const moves = [];
+  function swap(kind, slot) {
+    const off = S[worn[kind]], on = S[slotHas[slot]];
+    if (off.moving || on.moving) return;
+    worn[kind] = on.id; slotHas[slot] = off.id;
+    setBg(otherBg());
+    const t0 = performance.now();
+    off.moving = on.moving = true;
+    moves.push({ s: off, from: off.pos, to: poseSlot(off, slot), t0, done: () => { off.moving = false; clean(off); } });
+    moves.push({ s: on, from: on.pos, to: poseBody(on), t0, done: () => { on.moving = false; } });
+  }
+  function clicked(id) {
+    const s = S[id];
+    if (s.moving) return;
+    if (worn[s.kind] === id) {           // klik op wat ze draagt -> een willekeurig ander stuk
+      const opts = sparesOf(s.kind);
+      swap(s.kind, opts[Math.floor(Math.random() * opts.length)]);
+    } else {                              // klik op een los stuk -> dat aantrekken
+      swap(s.kind, Object.keys(slotHas).find(k => slotHas[k] === id));
+    }
+  }
+
+  // om de 15 seconden een vlek; bij 3 vlekken wisselt ze zelf
+  function tick(t) {
+    const R = tickR(t);
+    const kind = R() < 0.5 ? 'top' : 'bottom';
+    const s = S[worn[kind]];
+    if (s.moving) return;
+    addStain(s, stainR(t), false);
+    if (s.count >= MAX_STAINS) {
+      const opts = sparesOf(kind), slot = opts[Math.floor(R() * opts.length)];
+      setTimeout(() => { if (worn[kind] === s.id) swap(kind, slot); }, 1800);
+    }
+  }
+  function nextTick() {
+    const ms = STAIN_EVERY - (Date.now() % STAIN_EVERY);
+    setTimeout(() => { tick(Math.floor(Date.now() / STAIN_EVERY)); nextTick(); }, ms + 50);
+  }
+
+  const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  (function frame(now) {
+    for (let i = growing.length - 1; i >= 0; i--) {
+      const t = Math.min(1, (now - growing[i].t0) / GROW_MS);
+      growing[i].inner.setAttribute('transform', `scale(${(1 - Math.pow(1 - t, 3)).toFixed(3)})`);
+      if (t >= 1) growing.splice(i, 1);
+    }
+    for (let i = moves.length - 1; i >= 0; i--) {
+      const m = moves[i], t = Math.min(1, (now - m.t0) / 850), e = ease(t);
+      place(m.s, { x: m.from.x + (m.to.x - m.from.x) * e, y: m.from.y + (m.to.y - m.from.y) * e - Math.sin(Math.PI * t) * 40 });
+      if (t >= 1) { moves.splice(i, 1); m.done(); }
+    }
+    requestAnimationFrame(frame);
+  })(performance.now());
+
+  // ---- beginsituatie: hangt af van het moment ----
+  // Vertrekt van je ontwerp (lange mouw + rokje) op 1 december en speelt elke 15 seconden sindsdien na:
+  // een vlek erbij, en na 3 vlekken een ander stuk aan. Zo zie je telkens een andere outfit, soms met 1 of 2 vlekken.
+  const sim = { worn: { top: 'longsleeve', bottom: 'skirt' }, slotHas: {}, stains: {}, bg: 0 };
+  for (const id in S) sim.stains[id] = [];
+  for (const id in SLOT_OF) sim.slotHas[SLOT_OF[id]] = id;
+  const nowTick = Math.floor(Date.now() / STAIN_EVERY);
+  for (let t = EPOCH; t <= nowTick; t++) {
+    const R = tickR(t);
+    const kind = R() < 0.5 ? 'top' : 'bottom';
+    const id = sim.worn[kind];
+    sim.stains[id].push(t);
+    if (sim.stains[id].length >= MAX_STAINS) {
+      const opts = Object.keys(sim.slotHas).filter(k => S[sim.slotHas[k]].kind === kind);
+      const slot = opts[Math.floor(R() * opts.length)];
+      sim.worn[kind] = sim.slotHas[slot]; sim.slotHas[slot] = id; sim.stains[id] = [];
+      sim.bg = (sim.bg + 1) % 2;
+    }
+  }
+  Object.assign(worn, sim.worn); Object.assign(slotHas, sim.slotHas);
+  setBg(sim.bg);
+  for (const slot in slotHas) place(S[slotHas[slot]], poseSlot(S[slotHas[slot]], slot));
+  for (const kind of ['top', 'bottom']) {
+    const s = S[worn[kind]];
+    place(s, poseBody(s));
+    for (const t of sim.stains[s.id]) addStain(s, stainR(t), true);
+  }
+  nextTick();
+  setTimeout(() => document.body.classList.add('ready'), 100);
+
+  // ---- lipjes: blij zonder vlekken, triester naarmate er meer vlekken op haar kleren zitten ----
+  const lipUp = document.getElementById('lipUp'), lipLow = document.getElementById('lipLow');
+  let mood = null;
+  function drawLips(m) {            // m = 1 blij, 0 zoals in je ontwerp, -1 triest
+    const c = -4.2 * m;             // mondhoeken omhoog (blij) of omlaag (triest)
+    const f = v => v.toFixed(2);
+    lipUp.setAttribute('d', `M432.34,${f(174.41 + c)}C432.34,${f(174.41 + c)} 440.55,156.46 448.77,${f(174.41 + c)}Q440.55,${f(174.41 - c)} 432.34,${f(174.41 + c)}Z`);
+    lipLow.setAttribute('d', `M432.65,${f(176.03 + c)}Q440.87,${f(176.03 - c)} 449.08,${f(176.03 + c)}C449.08,${f(176.03 + c)} 441.18,${f(186.49 - 0.6 * c)} 432.65,${f(176.03 + c)}Z`);
+  }
+  (function moodLoop() {
+    const n = S[worn.top].count + S[worn.bottom].count;
+    const target = Math.max(-1, 1 - n * 0.5);   // 0 vlekken blij, 2 neutraal, 4+ triest
+    mood = mood === null ? target : mood + (target - mood) * 0.06;
+    drawLips(mood);
+    requestAnimationFrame(moodLoop);
+  })();
+})();
+
+</script>
+<style>
+.home-link{position:fixed;top:18px;left:18px;z-index:9999;color:#ff6f48;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:700;letter-spacing:.04em;text-decoration:none;transition:opacity .2s ease}
+.home-link:hover{opacity:.7}
+nav[aria-label="Navigatie tussen edities"]{top:auto!important;bottom:14px!important;transform:none!important}
+.home-link:focus-visible{outline:3px solid #ff6f48;outline-offset:3px}
+</style>
+<a class="home-link" href="Home.html" aria-label="Terug naar home" title="Terug naar home">VLEK</a><nav aria-label="Navigatie tussen edities" style="position:fixed;top:50%;left:14px;right:14px;z-index:9998;display:flex;justify-content:space-between;transform:translateY(-50%);pointer-events:none"><a href="nieuwe editie 6.html" aria-label="Vorige editie" title="Vorige editie" style="color:#ff6f48;font-family:Arial,Helvetica,sans-serif;font-size:24px;font-weight:600;line-height:1;text-decoration:none;pointer-events:auto">&lt;</a><a href="nieuwe editie 1.html" aria-label="Volgende editie" title="Volgende editie" style="color:#ff6f48;font-family:Arial,Helvetica,sans-serif;font-size:24px;font-weight:600;line-height:1;text-decoration:none;pointer-events:auto">&gt;</a></nav></body>
+</html>
